@@ -1,0 +1,208 @@
+{% macro icon(name) %}<svg class="icon" data-icon="{{ name }}" viewBox="0 0 24 24" aria-hidden="true"></svg>{% endmacro %}
+{% macro themes() %}<div class="themes" role="group" aria-label="Appearance">
+  <button type="button" data-theme-choice="light" aria-label="Light theme" title="Light">{{ icon('sun') }}</button>
+  <button type="button" data-theme-choice="dark" aria-label="Dark theme" title="Dark">{{ icon('moon') }}</button>
+  <button type="button" data-theme-choice="system" aria-label="System theme" title="System">{{ icon('monitor') }}</button>
+</div>{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LeakLens: find the leaks, keep your money</title>
+<link rel="icon" href="data:,">
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body data-gemini="{{ 1 if gemini else 0 }}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#home"><span class="mark">{{ icon('lens') }}</span>LeakLens</a>
+    <nav id="menu" aria-label="Main">
+      <a href="#dashboard">{{ icon('grid') }}Dashboard</a>
+      <a href="#subscriptions">{{ icon('repeat') }}Subscriptions</a>
+      <a href="#spending">{{ icon('chart') }}Spending Analysis</a>
+      <a href="#savings">{{ icon('wallet') }}Savings</a>
+      <a href="#privacy">{{ icon('shield') }}Privacy Center</a>
+      <a href="#settings">{{ icon('gear') }}Settings</a>
+    </nav>
+    <div class="tools">
+      {{ themes() }}
+      <button class="btn quiet" id="clear" type="button">{{ icon('trash') }}<span>Clear All Data</span></button>
+      <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu">{{ icon('menu') }}</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <p class="demo" id="demo" hidden>Demo mode. Every transaction and result you see is fictional.</p>
+
+  <section class="view" data-view="home">
+    <div class="intro">
+      <p class="tagline">Find the leaks. Keep your money.</p>
+      <h1>Find the money you're losing without noticing.</h1>
+      <p class="lede">Upload your bank statement and discover hidden subscriptions, recurring expenses and potential savings.</p>
+    </div>
+    <div class="start">
+      <div class="drop card" id="drop">
+        <span class="bubble">{{ icon('upload') }}</span>
+        <h2>Drop your statement here</h2>
+        <input type="file" id="file" accept=".csv,.xlsx" autocomplete="off" hidden>
+        <button class="btn" id="browse" type="button">Browse files</button>
+        <small>XLSX or CSV, up to 2 MB. It needs Date, Description and Debit (or Amount) columns.</small>
+        <div class="progress" id="progress" role="status" hidden><i></i><span id="stage"></span></div>
+        <p class="error" id="error" role="alert"></p>
+      </div>
+      <aside class="card">
+        <h2>Before you choose a file</h2>
+        <ul class="ticks">
+          <li>{{ icon('check') }}Your file is analysed by this browser, on your device. It is not uploaded.</li>
+          <li>{{ icon('check') }}No statement data is saved. Closing or refreshing the tab erases it.</li>
+          <li>{{ icon('check') }}LeakLens never asks for bank passwords, PINs, OTPs or card details.</li>
+          {% if gemini %}<li>{{ icon('check') }}An optional button can send totals to Google. It shows you exactly what, and asks first.</li>{% endif %}
+        </ul>
+        <p class="muted">You can delete name and account number lines from the file first. LeakLens does not need them.</p>
+        <button class="btn quiet" id="sample" type="button">{{ icon('play') }}Explore the demo</button>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" data-view="empty" hidden>
+    <div class="card empty">
+      <span class="bubble">{{ icon('upload') }}</span>
+      <h1>No statement yet</h1>
+      <p class="muted">Add a statement or open the demo to see this page.</p>
+      <a class="btn" href="#home">Add a statement</a>
+    </div>
+  </section>
+
+  <section class="view" data-view="dashboard" hidden>
+    <div class="head"><div><h1>Dashboard</h1><p class="muted" id="summary"></p></div><button class="btn quiet" id="again" type="button">Check another statement</button></div>
+    <div class="stats">
+      <div class="card stat">{{ icon('wallet') }}<p>Total monthly spending</p><strong id="s-spend"></strong><small id="s-spend-note"></small></div>
+      <div class="card stat">{{ icon('repeat') }}<p>Active recurring payments</p><strong id="s-active"></strong><small id="s-active-note"></small></div>
+      <a class="card stat accent" href="#savings">{{ icon('spark') }}<p>Potential monthly savings</p><strong id="s-saving"></strong><small id="s-saving-note"></small></a>
+      <a class="card stat" href="#subscriptions">{{ icon('grid') }}<p>Detected subscriptions</p><strong id="s-subs"></strong><small id="s-subs-note"></small></a>
+    </div>
+    <div class="cols wide">
+      <div class="card"><h2>Monthly spending</h2><div id="chart-months"></div></div>
+      <div class="card"><h2>Subscription breakdown</h2><p class="muted">Cost per month</p><div id="chart-subs"></div></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h2>Recurring payment timeline</h2><p class="muted">Expected in the 31 days after your statement ends</p><ol id="timeline" class="timeline"></ol></div>
+      <div class="card"><h2>Spending by category</h2><div id="donut"></div></div>
+    </div>
+    <div class="card"><h2>Recent detected transactions</h2><ul id="recent" class="list"></ul></div>
+    <div class="card">
+      <h2>Ask about your money</h2>
+      <form id="ask" class="ask">
+        <input id="question" autocomplete="off" spellcheck="false" maxlength="200" placeholder="How much did I spend on food in November?" aria-label="Your question">
+        <button class="btn">Ask</button>
+      </form>
+      <p id="answer" class="answer" role="status" hidden></p>
+      <div class="chips" id="examples">
+        <button type="button">What was my biggest payment?</button>
+        <button type="button">Where does most of my money go?</button>
+        <button type="button">How many times did I order from Swiggy?</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" data-view="subscriptions" hidden>
+    <div class="head"><div><h1>Subscriptions</h1><p class="muted">Statuses are suggestions from your statement. You decide what each payment is.</p></div></div>
+    <div class="chips filters" id="filters" role="group" aria-label="Filter by status"></div>
+    <div id="subs" class="subs"></div>
+  </section>
+
+  <section class="view" data-view="spending" hidden>
+    <div class="head"><div><h1>Spending Analysis</h1><p class="muted">Categories are guessed by the built-in AI. You can correct them below.</p></div></div>
+    <div class="cols">
+      <div class="card"><h2>By category</h2><div id="cats"></div></div>
+      <div class="card"><h2>Unusual payments</h2><ul id="unusual" class="list"></ul></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h2>Bank charges <span id="charges-total" class="pill"></span></h2><ul id="charges" class="list"></ul></div>
+      <div class="card"><h2>Possible double payments</h2><ul id="doubles" class="list"></ul></div>
+    </div>
+    <div class="card" id="letter-box">
+      <h2>Ask your bank about these</h2>
+      <pre id="letter"></pre>
+      <button class="btn" id="copy" type="button">Copy message</button>
+      <p class="muted">A copied message stays on your clipboard until you copy something else.</p>
+    </div>
+    <div class="card"><h2>Fix a category</h2><ul id="merchants" class="list scroll"></ul></div>
+  </section>
+
+  <section class="view" data-view="savings" hidden>
+    <div class="head"><div><h1>Savings</h1><p class="muted">Tick the payments you may want to stop.</p></div></div>
+    <div class="hero">
+      <div><p>Estimated yearly savings</p><strong id="saving"></strong></div>
+      <dl>
+        <div><dt>Estimated monthly savings</dt><dd id="saving-month"></dd></div>
+        <div><dt>Selected</dt><dd id="saving-count"></dd></div>
+        <div><dt>Total recurring monthly expenses</dt><dd id="recurring-total"></dd></div>
+      </dl>
+    </div>
+    <p class="notice">{{ icon('info') }}<span>Ticking a box cancels nothing. LeakLens cannot cancel payments or subscriptions. Stopping a payment, such as a UPI AutoPay, may not end the subscription, and you could still owe the company. Cancel with the company too.</span></p>
+    <div class="card"><h2>Calculator</h2><p class="muted">Payments you marked essential are left out.</p><ul id="calc" class="list"></ul></div>
+    {% if gemini %}
+    <div class="card"><h2>Saving tips from Gemini</h2><p class="muted">Optional. Sends category totals to Google. You see them and agree first.</p>
+      <button class="btn quiet" id="coach" type="button">Get saving tips</button><p id="tips" class="answer" hidden></p></div>
+    {% endif %}
+    <div class="card" id="past-box"><h2>Scans in this session</h2><p class="muted">Totals only, kept in this tab's memory.</p><ul id="past" class="list"></ul></div>
+  </section>
+
+  <section class="view" data-view="privacy" hidden>
+    <div class="head"><div><h1>Privacy Center</h1><p class="muted">What is processed, where, and what is kept.</p></div></div>
+    <div class="card table"><table>
+      <thead><tr><th>Data</th><th>Where it is processed</th><th>Kept?</th></tr></thead>
+      <tbody>
+        <tr><td>Statement file</td><td>Your browser</td><td>No. Read once, then dropped.</td></tr>
+        <tr><td>Transactions and results</td><td>Your browser</td><td>Only while this tab is open.</td></tr>
+        <tr><td>Questions, category fixes, status changes, ticks</td><td>Your browser</td><td>Only while this tab is open.</td></tr>
+        <tr><td>Light or Dark choice</td><td>Your browser</td><td>Yes, in browser storage. It holds no financial data.</td></tr>
+        {% if gemini %}<tr><td>Category totals, only if you ask for tips and agree</td><td>This app's server, then Google</td><td>Not saved by LeakLens. Google's own terms apply.</td></tr>{% endif %}
+        <tr><td>Page visit (address, time, IP)</td><td>The computer serving this page</td><td>May appear in its ordinary access log. No statement data.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="cols">
+      <div class="card"><h2>Protections in place</h2>
+        <ul class="ticks">
+          <li>{{ icon('check') }}{% if gemini %}The browser lets this page contact only its own server.{% else %}The browser is told to block this page from sending data.{% endif %}</li>
+          <li>{{ icon('check') }}No database, cookies, analytics, ads or error reporting.</li>
+          <li>{{ icon('check') }}File type, size and row limits. Long account numbers are hidden.</li>
+          <li>{{ icon('check') }}One outside library, fflate, to open Excel files. It runs on your device.</li>
+        </ul>
+      </div>
+      <div class="card"><h2>Check it yourself</h2>
+        <p>Data requests since the page loaded: <b id="requests">0</b></p>
+        <p><button class="btn quiet" id="probe" type="button">Try to contact another website</button></p>
+        <p id="probe-result" role="status"></p>
+        <p class="muted">LeakLens has not had an outside security audit. It cannot protect you from a harmful browser extension, malware, or someone watching your screen.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" data-view="settings" hidden>
+    <div class="head"><div><h1>Settings</h1><p class="muted">LeakLens has no accounts, so there is no profile to sign in to.</p></div></div>
+    <div class="card setting"><div><h2>Appearance</h2><p class="muted">Light, Dark, or follow your device.</p></div>{{ themes() }}</div>
+    <div class="card setting"><div><h2>Your data</h2><p class="muted">Removes the statement and results from this tab. Your appearance choice stays.</p></div><button class="btn" id="clear2" type="button">Clear All Data</button></div>
+  </section>
+</main>
+
+<footer class="wrap">LeakLens. Find the leaks. Keep your money. Results are estimates from patterns, so check your statement before cancelling or disputing anything.</footer>
+
+<dialog id="consent" aria-labelledby="consent-title">
+  <h2 id="consent-title">Send these totals to Google Gemini?</h2>
+  <p class="muted">Only what you see here is sent.</p>
+  <pre id="payload"></pre>
+  <div class="row"><button class="btn quiet" id="no" type="button">Cancel</button><button class="btn" id="yes" type="button">Send</button></div>
+</dialog>
+<div id="tooltip" role="tooltip" hidden></div>
+<div id="toast" role="status"></div>
+{% for f in ["vendor/fflate.js", "words.js", "sample.js", "reader.js", "models.js", "analyzer.js", "ui.js", "app.js"] %}<script src="{{ url_for('static', filename=f) }}"></script>
+{% endfor %}
+</body>
+</html>
