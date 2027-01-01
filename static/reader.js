@@ -1,6 +1,6 @@
 // Reads a CSV or Excel statement INSIDE THE BROWSER. Nothing here talks to the network.
 (function (LL) {
-  const MAX_FILE = 2 * 1024 * 1024, MAX_UNZIPPED = 20 * 1024 * 1024, MAX_ROWS = 20000, MAX_COLS = 60;
+  const MAX_FILE = 2 * 1024 * 1024, MAX_PDF = 10 * 1024 * 1024, MAX_UNZIPPED = 20 * 1024 * 1024, MAX_ROWS = 20000, MAX_COLS = 60;
   const NAMES = {
     date: ["date", "tran date", "trans date", "txn date", "transaction date", "value date", "posting date"],
     text: ["description", "narration", "particulars", "transaction remarks", "transaction particulars", "txn remarks", "remarks", "details", "transaction details"],
@@ -8,14 +8,16 @@
     credit: ["credit", "deposit", "deposit amt", "deposits", "credit amount", "deposit amount", "cr"],
     amount: ["amount", "transaction amount"],
     type: ["type", "dr/cr", "cr/dr", "drcr"],
+    time: ["time", "txn time", "tran time", "transaction time"],
   };
   const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
   // Check name and size BEFORE the file is read.
   function checkFile(name, size) {
-    if (!/\.(csv|xlsx)$/i.test(name)) throw new Error("Upload a .csv or .xlsx statement. PDF is not supported yet.");
+    if (!/\.(csv|xlsx|pdf)$/i.test(name)) throw new Error("Upload a .pdf, .csv or .xlsx statement.");
     if (!size) throw new Error("That file is empty.");
-    if (size > MAX_FILE) throw new Error("The file is larger than 2 MB.");
+    const pdf = /\.pdf$/i.test(name);
+    if (size > (pdf ? MAX_PDF : MAX_FILE)) throw new Error(`The file is larger than ${pdf ? 10 : 2} MB.`);
   }
 
   function parseCsv(bytes) {
@@ -117,6 +119,16 @@
     return null;
   }
 
+  // Separates a time from the date cell, if the bank has written one.
+  function splitDate(value) {
+    if (typeof value === "number") {
+      const minutes = Math.floor((value % 1) * 1440 + 0.001);
+      return [Math.floor(value), minutes ? `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}` : ""];
+    }
+    const m = /^(.+?)[ T]+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp][Mm])?)$/.exec(String(value ?? "").trim());
+    return m ? [m[1], m[2]] : [value, ""];
+  }
+
   function parseMoney(value) {
     const text = String(value ?? "").toLowerCase().replace(/[,₹\s]|inr|rs\.?/g, "").replace(/(dr|cr)$/, "");
     const number = Math.abs(Number(text));
@@ -140,7 +152,8 @@
     const cell = (row, key) => (key in columns ? row[columns[key]] : undefined);
     const transactions = [];
     for (const row of rows.slice(start)) {
-      const date = parseDate(cell(row, "date")), text = String(cell(row, "text") ?? "").trim();
+      const [dayPart, timeInDate] = splitDate(cell(row, "date"));
+      const date = parseDate(dayPart), text = String(cell(row, "text") ?? "").trim();
       if (!date || !text) continue;
       let amount = 0;
       if ("debit" in columns) amount = parseMoney(cell(row, "debit"));
@@ -149,7 +162,9 @@
         const isDebit = kind ? kind.startsWith("d") : raw.startsWith("-") || raw.toLowerCase().endsWith("dr");
         if (isDebit) amount = parseMoney(raw);
       }
-      if (amount > 0) transactions.push({ date, text: mask(text).slice(0, 200), amount: Math.round(amount * 100) / 100 });
+      const [, separate] = splitDate("x " + String(cell(row, "time") ?? "").trim());
+      const time = separate || timeInDate;
+      if (amount > 0) transactions.push({ date, text: mask(text).slice(0, 200), amount: Math.round(amount * 100) / 100, ...(time && { time }) });
     }
     if (!transactions.length) throw new Error("No money going out was found in this file.");
     return transactions.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -165,5 +180,5 @@
     throw problem;
   }
 
-  Object.assign(LL, { checkFile, readStatement });
+  Object.assign(LL, { checkFile, readStatement, fromRows });
 })((globalThis.LL = globalThis.LL || {}));

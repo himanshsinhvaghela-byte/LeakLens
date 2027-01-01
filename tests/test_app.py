@@ -56,7 +56,9 @@ def test_gemini_accepts_numbers_only(monkeypatch):
 def test_code_has_no_storage_or_tracking():
     """A simple guard so a later change does not quietly add them."""
     scripts = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "static").glob("*.js")
-                      if p.name not in ("sample.js", "theme.js"))
+                      if p.name not in ("sample.js", "theme.js", "i18n.js"))
+    words = (ROOT / "static" / "i18n.js").read_text(encoding="utf-8")
+    assert words.count("localStorage.setItem(") == 1 and "setItem(KEY, language)" in words  # only the language
     theme = (ROOT / "static" / "theme.js").read_text(encoding="utf-8")
     assert theme.count("localStorage.setItem(") == 1 and "setItem(KEY, choice)" in theme  # only the appearance choice
     for word in ("localStorage", "sessionStorage", "indexedDB", "document.cookie", "sendBeacon", "XMLHttpRequest",

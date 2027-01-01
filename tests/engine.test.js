@@ -41,7 +41,8 @@ test("long numbers are hidden and totals carry no names", () => {
   assert.ok(!/ravi|9012|neft/i.test(sent), sent);
 });
 test("bad files are refused", () => {
-  assert.throws(() => LL.checkFile("a.pdf", 10), /csv/);
+  assert.throws(() => LL.checkFile("a.docx", 10), /csv/);
+  assert.throws(() => LL.checkFile("a.pdf", 11 * 1024 * 1024), /10 MB/);
   assert.throws(() => LL.checkFile("a.csv", 3 * 1024 * 1024), /2 MB/);
   assert.throws(() => LL.checkFile("a.csv", 0), /empty/);
   assert.throws(() => LL.readStatement("a.xlsx", bytes("junk")), /Excel/);

@@ -26,9 +26,11 @@
       <a href="#spending">{{ icon('chart') }}Spending Analysis</a>
       <a href="#savings">{{ icon('wallet') }}Savings</a>
       <a href="#privacy">{{ icon('shield') }}Privacy Center</a>
+      <a href="#help">{{ icon('info') }}Help</a>
       <a href="#settings">{{ icon('gear') }}Settings</a>
     </nav>
     <div class="tools">
+      <select id="language" aria-label="Language" data-keep><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option><option value="gu">ગુજરાતી</option></select>
       {{ themes() }}
       <button class="btn quiet" id="clear" type="button">{{ icon('trash') }}<span>Clear All Data</span></button>
       <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu">{{ icon('menu') }}</button>
@@ -49,9 +51,10 @@
       <div class="drop card" id="drop">
         <span class="bubble">{{ icon('upload') }}</span>
         <h2>Drop your statement here</h2>
-        <input type="file" id="file" accept=".csv,.xlsx" autocomplete="off" hidden>
+        <input type="file" id="file" accept=".pdf,.csv,.xlsx" autocomplete="off" hidden>
         <button class="btn" id="browse" type="button">Browse files</button>
-        <small>XLSX or CSV, up to 2 MB. It needs Date, Description and Debit (or Amount) columns.</small>
+        <small>PDF, XLSX or CSV. It needs Date, Description and Debit (or Amount) columns.</small>
+        <a class="help-link" href="#help">How to get your statement</a>
         <div class="progress" id="progress" role="status" hidden><i></i><span id="stage"></span></div>
         <p class="error" id="error" role="alert"></p>
       </div>
@@ -80,6 +83,12 @@
 
   <section class="view" data-view="dashboard" hidden>
     <div class="head"><div><h1>Dashboard</h1><p class="muted" id="summary"></p></div><button class="btn quiet" id="again" type="button">Check another statement</button></div>
+    <div class="chips exports">
+      <button type="button" id="download-report">Download report</button>
+      <button type="button" id="print-report">Print or save as PDF</button>
+      <button type="button" id="download-reminders">Add reminders to calendar</button>
+    </div>
+    <p class="muted notice-line">A report or reminder file holds your financial details. A calendar may copy reminders to your online account.</p>
     <div class="stats">
       <div class="card stat">{{ icon('wallet') }}<p>Total monthly spending</p><strong id="s-spend"></strong><small id="s-spend-note"></small></div>
       <div class="card stat">{{ icon('repeat') }}<p>Active recurring payments</p><strong id="s-active"></strong><small id="s-active-note"></small></div>
@@ -162,7 +171,7 @@
         <tr><td>Statement file</td><td>Your browser</td><td>No. Read once, then dropped.</td></tr>
         <tr><td>Transactions and results</td><td>Your browser</td><td>Only while this tab is open.</td></tr>
         <tr><td>Questions, category fixes, status changes, ticks</td><td>Your browser</td><td>Only while this tab is open.</td></tr>
-        <tr><td>Light or Dark choice</td><td>Your browser</td><td>Yes, in browser storage. It holds no financial data.</td></tr>
+        <tr><td>Light or Dark, and language choice</td><td>Your browser</td><td>Yes, in browser storage. It holds no financial data.</td></tr>
         {% if gemini %}<tr><td>Category totals, only if you ask for tips and agree</td><td>This app's server, then Google</td><td>Not saved by LeakLens. Google's own terms apply.</td></tr>{% endif %}
         <tr><td>Page visit (address, time, IP)</td><td>The computer serving this page</td><td>May appear in its ordinary access log. No statement data.</td></tr>
       </tbody>
@@ -173,7 +182,7 @@
           <li>{{ icon('check') }}{% if gemini %}The browser lets this page contact only its own server.{% else %}The browser is told to block this page from sending data.{% endif %}</li>
           <li>{{ icon('check') }}No database, cookies, analytics, ads or error reporting.</li>
           <li>{{ icon('check') }}File type, size and row limits. Long account numbers are hidden.</li>
-          <li>{{ icon('check') }}One outside library, fflate, to open Excel files. It runs on your device.</li>
+          <li>{{ icon('check') }}Two outside libraries, fflate for Excel and PDF.js for PDF. Both run on your device.</li>
         </ul>
       </div>
       <div class="card"><h2>Check it yourself</h2>
@@ -183,6 +192,14 @@
         <p class="muted">LeakLens has not had an outside security audit. It cannot protect you from a harmful browser extension, malware, or someone watching your screen.</p>
       </div>
     </div>
+  </section>
+
+  <section class="view" data-view="help" hidden>
+    <div class="head"><div><h1>Help</h1></div></div>
+    <div class="card"><h2>How to get your statement</h2>
+      <ol class="steps"><li>Open your bank's official app or net banking.</li><li>Look for Statement or Account Statement.</li><li>Choose the last 6 months, so repeating payments can be found.</li><li>Download as Excel or CSV if you can. PDF also works for many layouts.</li></ol></div>
+    <div class="card"><h2>If your file is not accepted</h2>
+      <ul class="steps"><li>The columns must include Date, Description (or Narration) and Debit, Withdrawal or Amount.</li><li>A scanned or photographed PDF has no text, so it cannot be read.</li><li>Password protected Excel files cannot be opened. Save a copy without a password.</li><li>Old .xls files are not supported. Save them as .xlsx.</li><li>After a PDF, compare a few entries and the total with your statement.</li></ul></div>
   </section>
 
   <section class="view" data-view="settings" hidden>
@@ -200,9 +217,16 @@
   <pre id="payload"></pre>
   <div class="row"><button class="btn quiet" id="no" type="button">Cancel</button><button class="btn" id="yes" type="button">Send</button></div>
 </dialog>
+<dialog id="locked" aria-labelledby="locked-title">
+  <h2 id="locked-title">This PDF is locked</h2>
+  <p class="muted">Enter the password of the PDF file. It is not your net banking password, OTP or PIN. It is used on this device only.</p>
+  <p class="error" id="wrong" role="alert"></p>
+  <input id="pdf-password" type="password" autocomplete="off" aria-label="PDF password">
+  <div class="row"><button class="btn quiet" id="pdf-cancel" type="button">Cancel</button><button class="btn" id="pdf-open" type="button">Open</button></div>
+</dialog>
 <div id="tooltip" role="tooltip" hidden></div>
 <div id="toast" role="status"></div>
-{% for f in ["vendor/fflate.js", "words.js", "sample.js", "reader.js", "models.js", "analyzer.js", "ui.js", "app.js"] %}<script src="{{ url_for('static', filename=f) }}"></script>
+{% for f in ["vendor/fflate.js", "words.js", "sample.js", "reader.js", "models.js", "analyzer.js", "pdf.js", "ui.js", "app.js", "charges.js", "export.js", "i18n.js"] %}<script src="{{ url_for('static', filename=f) }}"></script>
 {% endfor %}
 </body>
 </html>

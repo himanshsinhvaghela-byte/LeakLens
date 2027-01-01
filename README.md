@@ -1,7 +1,7 @@
 # LeakLens: find where your money leaks
 
 ## Run
-VS Code: File > Open Folder > `LeakLens_v2`, then press F5 (needs the Python extension and Flask installed once:
+VS Code: File > Open Folder > `leaklens`, then press F5 (needs the Python extension and Flask installed once:
 `python -m pip install -r requirements.txt`). Stop with Shift+F5.
 
 Install Python 3.10+. Windows: double-click `run_windows.bat`. Mac/Linux: `sh run_mac_linux.sh`.
@@ -65,3 +65,10 @@ the yearly cost. The statement is analysed inside your browser and is never uplo
 
 ## Optional Gemini tips
 Set `GEMINI_API_KEY` before starting. Never put the key in code.
+
+## Also included
+- PDF statements with selectable text (up to 10 MB, 100 pages). Password locked PDFs are supported.
+  Layouts differ between banks, so compare entries and totals. Scanned PDFs cannot be read.
+- Report download (CSV) or print to PDF, and calendar reminders (.ics).
+- Hindi, Marathi and Gujarati for main labels and help. Detailed result sentences are still in English.
+- Third-party library: PDF.js (Apache 2.0) in static/vendor.

@@ -59,12 +59,13 @@ async function load(name, size, getBytes, sample) {
     await stage("Reading the file on your device…");
     const bytes = new Uint8Array(await getBytes());
     forgetStatement();
-    transactions = LL.readStatement(name, bytes);
+    transactions = /\.pdf$/i.test(name) ? await LL.readPdf(bytes, askPassword) : LL.readStatement(name, bytes);
     await stage(`Analysing ${transactions.length} payments…`);
     isSample = sample;
     analyse();
     go("dashboard");
-    toast(sample ? "Demo loaded. All of it is fictional." : "Statement analysed on your device.");
+    toast(sample ? "Demo loaded. All of it is fictional."
+      : /\.pdf$/i.test(name) ? "PDF read. Compare a few entries and the total with your statement." : "Statement analysed on your device.");
   } catch (error) {
     forgetStatement();
     // Only our own plain messages are shown; nothing is logged or reported anywhere.
@@ -74,6 +75,20 @@ async function load(name, size, getBytes, sample) {
     busy = false;
     $("progress").hidden = true;
   }
+}
+// The PDF password is handed straight to the PDF reader and then erased from the box.
+function askPassword(wrong) {
+  const box = $("locked"), input = $("pdf-password");
+  $("wrong").textContent = wrong ? "That password did not work. Try again." : "";
+  box.showModal();
+  input.focus();
+  return new Promise((resolve) => {
+    const finish = (value) => { input.value = ""; box.onclose = null; if (box.open) box.close(); resolve(value); };
+    $("pdf-open").onclick = () => finish(input.value);
+    $("pdf-cancel").onclick = () => finish(null);
+    input.onkeydown = (e) => { if (e.key === "Enter") finish(input.value); };
+    box.onclose = () => finish(null);
+  });
 }
 const openFile = (file) => load(file.name, file.size, () => file.arrayBuffer(), false);
 

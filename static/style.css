@@ -161,3 +161,11 @@ dialog::backdrop{background:#000a}
 }
 @media(max-width:380px){.brand{font-size:0;gap:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#language{padding:6px 8px;height:34px}
+.exports{margin-bottom:8px}.notice-line{margin-bottom:18px}
+.help-link{color:var(--green);font-size:13px;font-weight:600;text-decoration:underline}
+.steps{padding-left:22px;margin-top:10px}.steps li{margin-bottom:8px}
+#pdf-password{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 14px}
+@media(max-width:1340px){.burger{display:grid}#menu{display:none;position:absolute;left:0;right:0;top:100%;flex-direction:column;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px 16px;box-shadow:var(--shadow)}#menu.open{display:flex}#menu .icon{display:block}}
+@media(max-width:620px){.tools .themes{display:none}#menu~.tools #language{max-width:92px}}
+@media print{.nav,.exports,.notice-line,#toast,#tooltip,footer,.view .ask,.view .chips,#again{display:none!important}body{background:#fff}.card{break-inside:avoid;box-shadow:none}}
